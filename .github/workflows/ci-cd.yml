@@ -1,4 +1,4 @@
-name: CI/CD Pipeline
+name: Docker CI/CD Pipeline
 
 on:
   push:
@@ -10,7 +10,7 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-    - name: Checkout Code
+    - name: Checkout code
       uses: actions/checkout@v3
 
     - name: Set up Python
@@ -18,11 +18,23 @@ jobs:
       with:
         python-version: '3.11'
 
-    - name: Install Dependencies
+    - name: Install dependencies
       run: pip install -r requirements.txt
 
     - name: Run Tests
-      run: echo "No tests yet, skipping"   # Later we’ll add pytest
+      run: echo "No tests yet, skipping"
+
+    - name: Log in to Docker Hub
+      uses: docker/login-action@v2
+      with:
+        username: ${{ secrets.DOCKER_HUB_USERNAME }}
+        password: ${{ secrets.DOCKER_HUB_ACCESS_TOKEN }}
+
+    - name: Build Docker image
+      run: docker build -t ${{ secrets.DOCKER_HUB_USERNAME }}/my-webapp:latest .
+
+    - name: Push Docker image
+      run: docker push ${{ secrets.DOCKER_HUB_USERNAME }}/my-webapp:latest
 
     - name: Deploy to Server
-      run: echo "Deployment will be added here"
+      run: ssh -o StrictHostKeyChecking=no ${{ secrets.SERVER_USER }}@${{ secrets.SERVER_IP }} "docker pull ${{ secrets.DOCKER_HUB_USERNAME }}/my-webapp:latest && docker stop my-webapp || true && docker rm my-webapp || true && docker run -d -p 5000:5000 --name my-webapp ${{ secrets.DOCKER_HUB_USERNAME }}/my-webapp:latest"
